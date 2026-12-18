@@ -1,0 +1,49 @@
+column,description,unit,grib_code,grib_level,period
+temp_2m_c,2 m temperature,°C,TMP,2 m above ground,Instant
+dewpoint_2m_c,2 m dew point,°C,DPT,2 m above ground,Instant
+rh_2m_pct,2 m relative humidity,%,RH,2 m above ground,Instant
+specific_humidity_2m_kgkg,2 m specific humidity,kg/kg,SPFH,2 m above ground,Instant
+potential_temp_2m_k,2 m potential temperature,K,POT,2 m above ground,Instant
+u_wind_10m_ms,10 m grid-relative U wind,m/s,UGRD,10 m above ground,Instant
+v_wind_10m_ms,10 m grid-relative V wind,m/s,VGRD,10 m above ground,Instant
+u_wind_80m_ms,80 m grid-relative U wind,m/s,UGRD,80 m above ground,Instant
+v_wind_80m_ms,80 m grid-relative V wind,m/s,VGRD,80 m above ground,Instant
+gust_ms,Surface wind gust,m/s,GUST,surface,Instant
+visibility_m,Surface visibility,m,VIS,surface,Instant
+surface_pressure_hpa,Surface pressure,hPa,PRES,surface,Instant
+mslp_hpa,Mean sea-level pressure (MAPS),hPa,MSLMA,mean sea level,Instant
+surface_temp_c,Surface skin temperature,°C,TMP,surface,Instant
+terrain_height_m,Model terrain height,m,HGT,surface,Instant
+snow_depth_m,Snow depth on ground,m,SNOD,surface,Instant
+snow_water_mm,Snowpack water equivalent,mm,WEASD,surface,Instant
+snow_cover_pct,Snow cover,%,SNOWC,surface,Instant
+cloud_cover_pct,Total cloud cover,%,TCDC,entire atmosphere,Instant
+low_cloud_pct,Low cloud cover,%,LCDC,low cloud layer,Instant
+mid_cloud_pct,Middle cloud cover,%,MCDC,middle cloud layer,Instant
+high_cloud_pct,High cloud cover,%,HCDC,high cloud layer,Instant
+cloud_ceiling_m,Cloud ceiling geopotential height,gpm,HGT,cloud ceiling,Instant
+precipitable_water_mm,Column precipitable water,mm,PWAT,entire atmosphere (considered as a single layer),Instant
+composite_reflectivity_dbz,Composite reflectivity,dBZ,REFC,entire atmosphere,Instant
+shortwave_down_wm2,Downward surface shortwave radiation,W/m²,DSWRF,surface,Instant
+longwave_down_wm2,Downward surface longwave radiation,W/m²,DLWRF,surface,Instant
+boundary_layer_height_m,Boundary-layer height,m,HPBL,surface,Instant
+cape_jkg,Surface-based CAPE,J/kg,CAPE,surface,Instant
+cin_jkg,Surface-based CIN,J/kg,CIN,surface,Instant
+temp_925mb_c,925 hPa temperature,°C,TMP,925 mb,Instant
+temp_850mb_c,850 hPa temperature,°C,TMP,850 mb,Instant
+temp_700mb_c,700 hPa temperature,°C,TMP,700 mb,Instant
+temp_500mb_c,500 hPa temperature,°C,TMP,500 mb,Instant
+dewpoint_925mb_c,925 hPa dew point,°C,DPT,925 mb,Instant
+dewpoint_850mb_c,850 hPa dew point,°C,DPT,850 mb,Instant
+u_wind_850mb_ms,850 hPa grid-relative U wind,m/s,UGRD,850 mb,Instant
+v_wind_850mb_ms,850 hPa grid-relative V wind,m/s,VGRD,850 mb,Instant
+height_500mb_m,500 hPa geopotential height,gpm,HGT,500 mb,Instant
+precip_rate_mm_h,Instantaneous precipitation rate,mm/h,PRATE,surface,Instant
+precip_1h_mm,One-hour liquid-equivalent precipitation,mm,APCP,surface,Previous hour
+snowfall_1h_m,One-hour snowfall and graupel/sleet depth,m,ASNOW,surface,Previous hour
+snow_water_1h_mm,One-hour snowfall water equivalent,mm,WEASD,surface,Previous hour
+freezing_rain_1h_mm,One-hour freezing rain accumulation,mm,FRZR,surface,Previous hour
+max_wind_10m_1h_ms,One-hour maximum 10 m wind speed,m/s,WIND,10 m above ground,Previous hour
+wind_speed_10m_ms,10m wind speed (√(U² + V²)),m/s,Derived,10m,Instant
+wind_speed_80m_ms,80m wind speed (√(U² + V²)),m/s,Derived,80m,Instant
+wind_speed_850mb_ms,850mb wind speed (√(U² + V²)),m/s,Derived,850mb,Instant
