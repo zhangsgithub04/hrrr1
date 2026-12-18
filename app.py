@@ -4,7 +4,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from hrrr import (
+from albany_hrrr_archive import (
     ALBANY, ANALYSIS_FILE, DAY, DEFAULT_PREDICTORS, FIELDS, FORECAST_FILE, FORECAST_LEADS, FORECAST_OPTIONS,
     MULTILEAD_TARGETS, PREDICTOR_OPTIONS, RADIUS_KM, collect, dictionary,
 )
