@@ -18,6 +18,9 @@ DAY = date(2026, 1, 1)
 LOCAL = ZoneInfo("America/New_York")
 ALBANY = (42.6526, -73.7562)
 RADIUS_KM = 15.0
+FORECAST_LEADS = (1, 2, 3, 4, 5, 6)
+ANALYSIS_FILE = "albany_analysis_2026-01-01.csv"
+FORECAST_FILE = "albany_forecast_pairs_1_to_6h_2026-01-01.csv.gz"
 
 
 @dataclass(frozen=True)
@@ -27,7 +30,7 @@ class Field:
     unit: str
     variable: str
     level: str
-    interval: bool = False
+    period: str = "Instant"
 
 
 FIELDS = {
@@ -72,21 +75,30 @@ FIELDS = {
         Field("v_wind_850mb_ms", "850 hPa grid-relative V wind", "m/s", "VGRD", "850 mb"),
         Field("height_500mb_m", "500 hPa geopotential height", "gpm", "HGT", "500 mb"),
         Field("precip_rate_mm_h", "Instantaneous precipitation rate", "mm/h", "PRATE", "surface"),
-        Field("precip_1h_mm", "One-hour liquid-equivalent precipitation", "mm", "APCP", "surface", True),
-        Field("snowfall_1h_m", "One-hour snowfall and graupel/sleet depth", "m", "ASNOW", "surface", True),
-        Field("snow_water_1h_mm", "One-hour snowfall water equivalent", "mm", "WEASD", "surface", True),
-        Field("freezing_rain_1h_mm", "One-hour freezing rain accumulation", "mm", "FRZR", "surface", True),
-        Field("max_wind_10m_1h_ms", "One-hour maximum 10 m wind speed", "m/s", "WIND", "10 m above ground", True),
+        Field("precip_1h_mm", "One-hour liquid-equivalent precipitation", "mm", "APCP", "surface", "Previous hour"),
+        Field("snowfall_1h_m", "One-hour snowfall and graupel/sleet depth", "m", "ASNOW", "surface", "F01 only"),
+        Field("snow_water_1h_mm", "One-hour snowfall water equivalent", "mm", "WEASD", "surface", "Previous hour"),
+        Field("freezing_rain_1h_mm", "One-hour freezing rain accumulation", "mm", "FRZR", "surface", "F01 only"),
+        Field("max_wind_10m_1h_ms", "One-hour maximum 10 m wind speed", "m/s", "WIND", "10 m above ground", "Previous hour"),
+        Field("precip_since_init_mm", "Liquid-equivalent precipitation since initialization", "mm", "APCP", "surface", "Since initialization"),
+        Field("snowfall_since_init_m", "Snowfall and graupel/sleet depth since initialization", "m", "ASNOW", "surface", "Since initialization"),
+        Field("snow_water_since_init_mm", "Snowfall water equivalent since initialization", "mm", "WEASD", "surface", "Since initialization"),
+        Field("freezing_rain_since_init_mm", "Freezing rain accumulation since initialization", "mm", "FRZR", "surface", "Since initialization"),
     )
 }
 
-PREDICTOR_OPTIONS = tuple(k for k, f in FIELDS.items() if not f.interval and k != "precip_rate_mm_h")
+PREDICTOR_OPTIONS = tuple(k for k, f in FIELDS.items() if f.period == "Instant" and k != "precip_rate_mm_h")
 DEFAULT_PREDICTORS = PREDICTOR_OPTIONS
 DEFAULT_TARGETS = (
     "temp_2m_c", "dewpoint_2m_c", "rh_2m_pct", "u_wind_10m_ms",
     "v_wind_10m_ms", "gust_ms", "visibility_m", "mslp_hpa",
     "cloud_cover_pct", "snow_depth_m", "precip_1h_mm", "snowfall_1h_m",
     "snow_water_1h_mm", "freezing_rain_1h_mm", "max_wind_10m_1h_ms",
+)
+FORECAST_OPTIONS = tuple(k for k, f in FIELDS.items() if f.period != "F01 only")
+MULTILEAD_TARGETS = tuple(k for k in DEFAULT_TARGETS if k in FORECAST_OPTIONS) + (
+    "precip_since_init_mm", "snowfall_since_init_m",
+    "snow_water_since_init_mm", "freezing_rain_since_init_mm",
 )
 
 
@@ -135,11 +147,14 @@ def select_messages(entries, keys, lead):
     selected = []
     for key in keys:
         field = FIELDS[key]
-        if field.interval:
-            ending = "max" if field.variable == "WIND" else "acc"
-            statistic = f"0-{lead} hour {ending} fcst"
-        else:
+        if field.period == "Instant":
             statistic = "anl" if lead == 0 else f"{lead} hour fcst"
+        else:
+            if lead == 0 or (field.period == "F01 only" and lead != 1):
+                raise ValueError(f"{key} is unavailable at lead {lead} hours")
+            start_hour = lead - 1 if field.period == "Previous hour" else 0
+            ending = "max" if field.variable == "WIND" else "acc"
+            statistic = f"{start_hour}-{lead} hour {ending} fcst"
         matches = [(first, last, key) for first, last, variable, level, stat in entries
                    if (variable, level, stat) == (field.variable, field.level, statistic)]
         if len(matches) != 1:
@@ -228,21 +243,17 @@ def extract(init, lead, keys, indices, signature):
     return frame
 
 
-def collect(day=DAY, latitude=ALBANY[0], longitude=ALBANY[1], radius_km=RADIUS_KM,
-            predictors=DEFAULT_PREDICTORS, targets=DEFAULT_TARGETS, progress=None):
-    """Return hourly F00 analyses and aligned F00 → F01 pairs."""
-    if not predictors or not targets:
-        raise ValueError("Choose at least one predictor and forecast variable.")
+def valid_hours(day=DAY):
     start = datetime.combine(day, time.min, tzinfo=LOCAL).astimezone(timezone.utc)
     stop = datetime.combine(day + timedelta(days=1), time.min, tzinfo=LOCAL).astimezone(timezone.utc)
     hour = timedelta(hours=1)
-    valid_times = [start + h * hour for h in range((stop - start) // hour)]
-    grid, signature = select_grid(start, latitude, longitude, radius_km)
+    return [start + h * hour for h in range((stop - start) // hour)]
+
+
+def fetch_files(tasks, grid, signature, progress=None, workers=10):
     indices = grid["grid_id"].tolist()
-    tasks = {(valid, 0): predictors for valid in [start - hour, *valid_times]}
-    tasks.update({(valid - hour, 1): targets for valid in valid_times})
     extracted = {}
-    with ThreadPoolExecutor(max_workers=10) as pool:
+    with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = {
             pool.submit(extract, init, lead, keys, indices, signature): (init, lead)
             for (init, lead), keys in tasks.items()
@@ -257,30 +268,60 @@ def collect(day=DAY, latitude=ALBANY[0], longitude=ALBANY[1], radius_km=RADIUS_K
                 raise RuntimeError(f"HRRR {init:%Y-%m-%d %H:%M} UTC F{lead:02d}: {error}") from error
             if progress:
                 progress(len(extracted), len(tasks))
+    return extracted
+
+
+def timed_grid(grid, valid):
+    return grid.assign(
+        valid_time_local=valid.astimezone(LOCAL).isoformat(),
+        valid_time_utc=valid.isoformat(),
+    )
+
+
+def paired_frame(grid, valid, init, lead, predictors, targets):
+    return (
+        timed_grid(grid, valid).assign(
+            init_time_local=init.astimezone(LOCAL).isoformat(),
+            init_time_utc=init.isoformat(),
+            forecast_lead_hours=lead,
+        )
+        .join(predictors.add_prefix("x_"))
+        .join(targets.add_prefix("y_"))
+    )
+
+
+def collect(day=DAY, latitude=ALBANY[0], longitude=ALBANY[1], radius_km=RADIUS_KM,
+            predictors=DEFAULT_PREDICTORS, targets=None, progress=None, leads=(1,)):
+    """Return hourly analyses and forecast pairs grouped by valid time and lead."""
+    leads = tuple(sorted(set(leads)))
+    if not leads or any(lead not in FORECAST_LEADS for lead in leads):
+        raise ValueError("Choose at least one forecast lead from 1 to 6 hours.")
+    if targets is None:
+        targets = DEFAULT_TARGETS if leads == (1,) else MULTILEAD_TARGETS
+    if not predictors or not targets:
+        raise ValueError("Choose at least one predictor and forecast variable.")
+    valid_times = valid_hours(day)
+    grid, signature = select_grid(valid_times[0], latitude, longitude, radius_km)
+    tasks = {(valid, 0): predictors for valid in valid_times}
+    for valid in valid_times:
+        for lead in leads:
+            init = valid - timedelta(hours=lead)
+            tasks[init, 0] = predictors
+            tasks[init, lead] = targets
+    extracted = fetch_files(tasks, grid, signature, progress)
 
     analysis_frames, pair_frames = [], []
     for valid in valid_times:
-        init = valid - hour
-        timed_grid = grid.assign(
-            valid_time_local=valid.astimezone(LOCAL).isoformat(),
-            valid_time_utc=valid.isoformat(),
-        )
-        analysis_frames.append(timed_grid.join(extracted[valid, 0]))
-        pair_frames.append(
-            timed_grid.assign(
-                init_time_local=init.astimezone(LOCAL).isoformat(),
-                init_time_utc=init.isoformat(),
-                forecast_lead_hours=1,
-            )
-            .join(extracted[init, 0].add_prefix("x_"))
-            .join(extracted[init, 1].add_prefix("y_"))
-        )
+        analysis_frames.append(timed_grid(grid, valid).join(extracted[valid, 0]))
+        for lead in leads:
+            init = valid - timedelta(hours=lead)
+            pair_frames.append(paired_frame(grid, valid, init, lead, extracted[init, 0], extracted[init, lead]))
     return pd.concat(analysis_frames, ignore_index=True), pd.concat(pair_frames, ignore_index=True)
 
 
 def dictionary():
     rows = [
-        (f.key, f.label, f.unit, f.variable, f.level, "Previous hour" if f.interval else "Instant")
+        (f.key, f.label, f.unit, f.variable, f.level, f.period)
         for f in FIELDS.values()
     ]
     rows.extend((f"wind_speed_{e}_ms", f"{e} wind speed (√(U² + V²))", "m/s", "Derived",
@@ -291,8 +332,12 @@ def dictionary():
 if __name__ == "__main__":
     dest = Path(__file__).resolve().parent / "data"
     dest.mkdir(exist_ok=True)
-    analysis, pairs = collect(progress=lambda n, total: print(f"{n}/{total} files sampled", flush=True))
-    analysis.to_csv(dest / "albany_analysis_2026-01-01.csv", index=False, float_format="%.8g")
-    pairs.to_csv(dest / "albany_forecast_pairs_2026-01-01.csv", index=False, float_format="%.8g")
+    analysis, pairs = collect(
+        targets=MULTILEAD_TARGETS, leads=FORECAST_LEADS,
+        progress=lambda n, total: print(f"{n}/{total} files sampled", flush=True),
+    )
+    analysis.to_csv(dest / ANALYSIS_FILE, index=False, float_format="%.8g")
+    pairs.to_csv(dest / FORECAST_FILE, index=False, float_format="%.8g",
+                 compression={"method": "gzip", "mtime": 0})
     dictionary().to_csv(dest / "variables.csv", index=False)
     print(f"{len(analysis):,} analysis rows, {len(pairs):,} paired rows")

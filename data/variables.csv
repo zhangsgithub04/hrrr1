@@ -40,10 +40,14 @@ v_wind_850mb_ms,850 hPa grid-relative V wind,m/s,VGRD,850 mb,Instant
 height_500mb_m,500 hPa geopotential height,gpm,HGT,500 mb,Instant
 precip_rate_mm_h,Instantaneous precipitation rate,mm/h,PRATE,surface,Instant
 precip_1h_mm,One-hour liquid-equivalent precipitation,mm,APCP,surface,Previous hour
-snowfall_1h_m,One-hour snowfall and graupel/sleet depth,m,ASNOW,surface,Previous hour
+snowfall_1h_m,One-hour snowfall and graupel/sleet depth,m,ASNOW,surface,F01 only
 snow_water_1h_mm,One-hour snowfall water equivalent,mm,WEASD,surface,Previous hour
-freezing_rain_1h_mm,One-hour freezing rain accumulation,mm,FRZR,surface,Previous hour
+freezing_rain_1h_mm,One-hour freezing rain accumulation,mm,FRZR,surface,F01 only
 max_wind_10m_1h_ms,One-hour maximum 10 m wind speed,m/s,WIND,10 m above ground,Previous hour
+precip_since_init_mm,Liquid-equivalent precipitation since initialization,mm,APCP,surface,Since initialization
+snowfall_since_init_m,Snowfall and graupel/sleet depth since initialization,m,ASNOW,surface,Since initialization
+snow_water_since_init_mm,Snowfall water equivalent since initialization,mm,WEASD,surface,Since initialization
+freezing_rain_since_init_mm,Freezing rain accumulation since initialization,mm,FRZR,surface,Since initialization
 wind_speed_10m_ms,10m wind speed (√(U² + V²)),m/s,Derived,10m,Instant
 wind_speed_80m_ms,80m wind speed (√(U² + V²)),m/s,Derived,80m,Instant
 wind_speed_850mb_ms,850mb wind speed (√(U² + V²)),m/s,Derived,850mb,Instant
